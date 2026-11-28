@@ -233,7 +233,83 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 
                 // format 3 and 4
                 else if (format == 3 || format == 4) {
-                    // placeholder
+
+                    // parse operands for flag and clean symbols
+                    operandinfo info = parseoperand(operand);
+
+                    // n, i, x bits
+                    int n = 1;
+                    int i = 1;
+
+                    if (info.isImmediate == true) {
+                        n = 0;
+                        i = 1;
+                    }
+                    else if (info.isIndirect == true) {
+                        n = 1;
+                        i = 0;
+                    }
+
+                    int x = 0;
+
+                    if (info.isIndexed == true) {
+                        x = 1;
+                    }
+
+                    // get target address
+                    int TA = getoperandaddress(info.cleanSymbol);
+
+                    // Format 4 vs Format 3
+                    if (format == 4) {
+                        // Format 4: e=1, b=0, p=0. 20-bit address.
+                        int e = 1;
+                        int b = 0;
+                        int p = 0;
+
+                        // (opcode, n, i, x, b, p, e)
+                        // shift the opcode to the top 6 bits
+                        int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
+                        int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
+
+                        // The displacement is the full 20-bit address.
+                        // We only output the lower 20 bits of the target address.
+                        int displacement = TA & 0xFFFFF;
+
+                        // Total 4 bytes (8 hex characters)
+                        int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
+                        currenttextrecord += tohex(format4Instruction, 8);
+                    }
+                    else {
+                        // Format 3: e=0, 12-bit displacement
+                        int eBit = 0;
+                        int bBit = 0;
+                        int pBit = 0;
+                        int displacement = 0;
+
+                        // Calculate PC-relative displacement
+                        // PC is the address of the NEXT instruction (address + 3)
+                        int pc = address + 3;
+                        int pcDisp = TA - pc;
+
+                        // Check if the displacement fits in 12 bits (-2048 to 2047)
+                        if (pcDisp >= -2048 && pcDisp <= 2047) {
+                            pBit = 1; // Use PC-relative
+                            displacement = pcDisp & 0xFFF; // Mask to 12 bits
+                        }
+                        else {
+                            // TODO: Base-relative logic (we will add this next!)
+                            // For now, we will just use 0 if it doesn't fit.
+                            displacement = 0;
+                        }
+
+                        // Combine the first 2 bytes
+                        int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
+                        int byte2 = (x << 7) | (bBit << 6) | (pBit << 5) | (eBit << 4);
+
+                        // Total 3 bytes (6 hex characters)
+                        int format3Instruction = (byte1 << 16) | (byte2 << 8) | displacement;
+                        currenttextrecord += tohex(format3Instruction, 6);
+                    }
                 }
             }
         }
