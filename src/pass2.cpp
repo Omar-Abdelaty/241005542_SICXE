@@ -3,6 +3,13 @@
 #include <iomanip> // hex
 #include <sstream> 
 
+struct operandinfo {
+    bool isImmediate = false; // # flag (n=0, i=1)
+    bool isIndirect = false;  // @ flag (n=1, i=0)
+    bool isIndexed = false;   // ,X flag (x=1)
+    string cleanSymbol = ""; 
+};
+
 // helper function converts integers to 2 character HEX string
 string tohex(int value, int width = 2) {
     stringstream ss;
@@ -64,6 +71,33 @@ int getoperandaddress(string operand) {
     return -1;
 }
 
+operandinfo parseoperand(string operand) {
+    operandinfo info;
+    info.cleanSymbol = operand;
+
+    // Check for Immediate (#)
+    if (info.cleanSymbol.length() > 0 && info.cleanSymbol[0] == '#') {
+        info.isImmediate = true;
+        info.cleanSymbol = info.cleanSymbol.substr(1); // Remove the '#'
+    }
+    // Check for Indirect (@)
+    else if (info.cleanSymbol.length() > 0 && info.cleanSymbol[0] == '@') {
+        info.isIndirect = true;
+        info.cleanSymbol = info.cleanSymbol.substr(1); // Remove the '@'
+    }
+
+    // Check for Indexed (,X)
+    if (info.cleanSymbol.length() >= 2 &&
+        info.cleanSymbol.substr(info.cleanSymbol.length() - 2) == ",X") {
+        info.isIndexed = true;
+
+        // Remove the ",X" from the end
+        info.cleanSymbol = info.cleanSymbol.substr(0, info.cleanSymbol.length() - 2);
+    }
+
+    return info;
+}
+
 ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName) {
     ObjectFile obj;
 
@@ -81,6 +115,13 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
         string opcode = programLines[i].opcode;
         string operand = programLines[i].operand;
         int address = programLines[i].address;
+
+        // parse operand test 
+        operandinfo testInfo = parseoperand(operand);
+        cout << "Operand: [" << operand << "] -> Clean: [" << testInfo.cleanSymbol
+            << "] | Imm: " << testInfo.isImmediate
+            << " | Ind: " << testInfo.isIndirect
+            << " | Idx: " << testInfo.isIndexed << endl;
 
         // Check if it is a directive or an instruction
         if (opcode == "WORD" || opcode == "BYTE" || opcode == "RESW" || opcode == "RESB") {
