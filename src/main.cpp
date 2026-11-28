@@ -9,6 +9,33 @@
 
 using namespace std;
 
+// Helper function to remove spaces around commas in operands 
+string cleanspace(string operand) {
+	string clean = "";
+	bool postcomma = false;
+
+	for (size_t i = 0; i < operand.length(); i++) {
+		char c = operand[i];
+
+		// if after comma skip spaces
+		if (postcomma && (c == ' ' || c == '\t')) {
+			continue;
+		}
+
+		// Reset the flag if it's not a space
+		postcomma = false;
+
+		// Add the character
+		clean += c;
+
+		// If this character is a comma, set the flag so we skip following spaces
+		if (c == ',') {
+			postcomma = true;
+		}
+	}
+	return clean;
+}
+
 void parseline(const string& line, string& label, string& opcode, string& operand) {
 	label = opcode = operand = "";
 
@@ -67,6 +94,7 @@ void parseline(const string& line, string& label, string& opcode, string& operan
 		operand = operand + c;
 		i++;
 	}
+	operand = cleanspace(operand);
 }
 
 int main() {
