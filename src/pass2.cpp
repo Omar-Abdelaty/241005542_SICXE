@@ -6,7 +6,7 @@
 // helper function converts integers to 2 character HEX string
 string tohex(int value, int width = 2) {
     stringstream ss;
-    ss << hex << setfill('0') << setw(width) << value;
+    ss << std::uppercase << hex << setfill('0') << setw(width) << value;
     return ss.str();
 }
 
