@@ -10,6 +10,40 @@
 
 using namespace std;
 
+// helper function allocates unallocated literals from LITTAB and records for Pass 2
+void allocateliterals(vector<ParsedLine>& programlines, int& locctr, bool printDetails) {
+	for (auto& entry : LITTAB) {
+		if (entry.second == 0) {
+			entry.second = locctr;
+			string lit = entry.first;
+			int size = 0;
+
+			if (lit[1] == 'C') {
+				size = (int)lit.length() - 4; // e.g., =C'EOF' -> 3 bytes
+			}
+			else if (lit[1] == 'X') {
+				size = ((int)lit.length() - 4) / 2; // e.g., =X'F1' -> 1 byte
+			}
+
+			// Add a line so Pass 2 writes the literal's hex bytes into the object file
+			ParsedLine litLine;
+			litLine.label = "";
+			litLine.opcode = "LITERAL";
+			litLine.operand = lit;
+			litLine.address = locctr;
+			programlines.push_back(litLine);
+
+			if (printDetails) {
+				cout << "  Allocated literal " << lit << " at 0x" << hex << entry.second << dec << endl;
+			}
+
+			locctr += size;
+		}
+	}
+}
+
+
+
 void parseline(const string& line, string& label, string& opcode, string& operand) {
 	label = opcode = operand = "";
 
@@ -284,22 +318,7 @@ int main() {
 		}
 
 		else if (opcode == "END") {
-			// Allocate any remaining unallocated literals
-			map<string, int>::iterator it;
-			for (it = LITTAB.begin(); it != LITTAB.end(); it++) {
-				if (it->second == 0) {
-					it->second = locctr;
-					string lit = it->first;
-					int size = 0;
-					if (lit[1] == 'C') {
-						size = (int)lit.length() - 4;
-					}
-					else if (lit[1] == 'X') {
-						size = ((int)lit.length() - 4) / 2;
-					}
-					locctr = locctr + size;
-				}
-			}
+			allocateliterals(programlines, locctr, false);
 
 			// END may specify an entry point operand
 			if (!operand.empty()) {
@@ -312,31 +331,11 @@ int main() {
 		}
 
 		// LTORG
-		else if (opcode == "LTORG") {
-			cout << "LTORG found, Allocating literals..." << endl;
-
-			// Iterate through LITTAB and assign addresses to unallocated literals (address == 0)
-			map<string, int>::iterator it;
-			for (it = LITTAB.begin(); it != LITTAB.end(); it++) {
-				if (it->second == 0) {
-					it->second = locctr;
-
-					// Calculate literal size
-					string lit = it->first; // e.g., "=C'EOF'"
-					int size = 0;
-
-					if (lit[1] == 'C') {
-						size = (int)lit.length() - 4; // =C'EOF' -> 3 bytes
-					}
-					else if (lit[1] == 'X') {
-						size = ((int)lit.length() - 4) / 2;
-					}
-
-					cout << "  Allocated literal " << lit << " at 0x" << hex << it->second << dec << endl;
-					locctr = locctr + size;
-				}
+			else if (opcode == "LTORG") {
+				cout << "LTORG found, Allocating literals..." << endl;
+				allocateliterals(programlines, locctr, true);
 			}
-		}
+		
 
 		// BASE
 		else if (opcode == "BASE") {

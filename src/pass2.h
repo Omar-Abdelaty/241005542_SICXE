@@ -8,10 +8,10 @@
 
 // pass 1 struct
 struct ParsedLine {
-	string label;
-	string opcode;
-	string operand;
-	int address;
+	string label = "";
+	string opcode = "";
+	string operand = "";
+	int address = 0;
 };
 
 // record struct
