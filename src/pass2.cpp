@@ -388,7 +388,11 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     flusht(obj, currenttextrecord, currenttextaddress);
 
     // end record
-    obj.end = "E^" + tohex(startAddress, 6);
+    int entryAddress = startAddress;
+    if (!endentry.empty() && hassymbol(endentry)) {
+        entryAddress = getsymboladdress(endentry);
+    }
+    obj.end = "E^" + tohex(entryAddress, 6);
 
     return obj;
 }
