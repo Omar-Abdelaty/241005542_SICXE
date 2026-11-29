@@ -344,6 +344,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int p = 0;
                         int disp = 0;
 
+                        if (info.isImmediate == true) {
+                            p = 0;
+                            b = 0;
+                            disp = TA & 0xFFF;
+                            if (TA > 0xFFF) {
+                                cout << "Error: Immediate value too large for Format 3" << endl;
+                                disp = 0;
+                            }
+                        }
+                        else {
+                            // Your existing PC-relative and Base-relative logic goes here
+                        }
+
                         // Calculate PC-relative displacement
                         // PC is the address of the NEXT instruction (address + 3)
                         int pc = address + 3;
