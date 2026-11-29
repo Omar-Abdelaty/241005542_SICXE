@@ -337,7 +337,6 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     // get target address
                     int TA = getoperandaddress(info.cleanSymbol);
 
-                    // Format 4 vs Format 3
                     if (format == 4) {
                         // Format 4: e=1, b=0, p=0. 20-bit address.
                         int e = 1;
@@ -350,15 +349,17 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         // The displacement is the full 20-bit address.
-                        // We only output the lower 20 bits of the target address.
-                        int displacement = TA & 0xFFFFF;
+                        int displacement = 0;
+                        if (TA != -1) {
+                            displacement = TA & 0xFFFFF;
+                        }
 
-                        // Total 4 bytes (8 hex characters)
                         int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
                         currenttextrecord += tohex(format4Instruction, 8);
 
-                        // Generate M record for Format 4 relocation
-                        obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
+                        if (TA != -1) {
+                            obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
+                        }
                     }
 
                     else {
@@ -399,7 +400,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                             }
                         }
                         // Combine the first 2 bytes
-                        int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
+                        int byte1 = OPTAB[searchopcode].hexCode | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         int format3instruction = (byte1 << 16) | (byte2 << 8) | disp;
