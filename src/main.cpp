@@ -246,15 +246,25 @@ int main() {
 
 		// BYTE
 		else if (opcode == "BYTE") {
+			if (operand.length() < 4 || operand[1] != '\'' || operand[operand.length() - 1] != '\'') {
+				cout << "Error: Malformed BYTE operand [" << operand << "]" << endl;
+				break;
+			}
 
-			// Check for character string
 			if (operand[0] == 'C') {
 				instsize = (int)operand.length() - 3;
 			}
-
-			// Check for hex string
 			else if (operand[0] == 'X') {
-				instsize = ((int)operand.length() - 3) / 2;
+				int hexDigits = (int)operand.length() - 3;
+				if (hexDigits % 2 != 0) {
+					cout << "Error: BYTE X literal must have an even number of hex digits [" << operand << "]" << endl;
+					break;
+				}
+				instsize = hexDigits / 2;
+			}
+			else {
+				cout << "Error: BYTE must start with C or X [" << operand << "]" << endl;
+				break;
 			}
 
 			cout << "ADDR: 0x" << hex << locctr << dec << " | BYTE | Length: " << instsize << " Bytes" << endl;
