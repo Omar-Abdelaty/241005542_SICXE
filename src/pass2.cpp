@@ -381,6 +381,10 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                 }
             }
+
+            else {
+                cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
+}
         }
     }
 

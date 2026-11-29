@@ -332,6 +332,11 @@ int main() {
 		else {
 			cout << "Error: [" << opcode << "]" << " is an invalid OPCODE or Directive" << endl;
 		}
+
+		if (locctr > 0xFFFFF) {
+			cout << "Error: Location counter overflow (exceeded 0xFFFFF)" << endl;
+			break;
+		}
 	}// end of pass 1
 
 	// find length of program
@@ -340,7 +345,7 @@ int main() {
 	//cout << "DEBUG: Starting Pass 2..." << endl;
 	
 	// start pass 2
-	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress);
+	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress, endentry);
 
 	//cout << "DEBUG: Pass 2 returned!" << endl;
 	
