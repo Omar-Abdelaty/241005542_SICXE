@@ -245,9 +245,29 @@ int main() {
 
 		// LTORG
 		else if (opcode == "LTORG") {
-			cout << "LTORG found. Allocating literals..." << endl;
-			// loop through the LITTAB map to find any literal with address 0 and assign it the current locctr, then locctr++
-			// (i will complete this loops logic later).
+			cout << "LTORG found, Allocating literals..." << endl;
+
+			// Iterate through LITTAB and assign addresses to unallocated literals (address == 0)
+			map<string, int>::iterator it;
+			for (it = LITTAB.begin(); it != LITTAB.end(); it++) {
+				if (it->second == 0) {
+					it->second = locctr;
+
+					// Calculate literal size
+					string lit = it->first; // e.g., "=C'EOF'"
+					int size = 0;
+
+					if (lit[1] == 'C') {
+						size = (int)lit.length() - 4; // =C'EOF' -> 3 bytes
+					}
+					else if (lit[1] == 'X') {
+						size = ((int)lit.length() - 4) / 2;
+					}
+
+					cout << "  Allocated literal " << lit << " at 0x" << hex << it->second << dec << endl;
+					locctr = locctr + size;
+				}
+			}
 		}
 
 		// BASE
