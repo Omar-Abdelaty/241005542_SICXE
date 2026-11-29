@@ -281,10 +281,10 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     }
                     else {
                         // Format 3: e=0, 12-bit displacement
-                        int eBit = 0;
-                        int bBit = 0;
-                        int pBit = 0;
-                        int displacement = 0;
+                        int e = 0;
+                        int b = 0;
+                        int p = 0;
+                        int disp = 0;
 
                         // Calculate PC-relative displacement
                         // PC is the address of the NEXT instruction (address + 3)
@@ -293,22 +293,22 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                         // Check if the displacement fits in 12 bits (-2048 to 2047)
                         if (pcDisp >= -2048 && pcDisp <= 2047) {
-                            pBit = 1; // Use PC-relative
-                            displacement = pcDisp & 0xFFF; // Mask to 12 bits
+                            p = 1; // Use PC-relative
+                            disp = pcDisp & 0xFFF; // Mask to 12 bits
                         }
                         else {
-                            // TODO: Base-relative logic (we will add this next!)
-                            // For now, we will just use 0 if it doesn't fit.
-                            displacement = 0;
+                            // Base-relative goes here
+                            //this is a placeholder
+                            disp = 0;
                         }
 
                         // Combine the first 2 bytes
                         int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
-                        int byte2 = (x << 7) | (bBit << 6) | (pBit << 5) | (eBit << 4);
+                        int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         // Total 3 bytes (6 hex characters)
-                        int format3Instruction = (byte1 << 16) | (byte2 << 8) | displacement;
-                        currenttextrecord += tohex(format3Instruction, 6);
+                        int format3instruction = (byte1 << 16) | (byte2 << 8) | disp;
+                        currenttextrecord += tohex(format3instruction, 6);
                     }
                 }
             }
