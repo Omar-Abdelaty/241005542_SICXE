@@ -6,8 +6,6 @@
 #include "symtab.h"
 #include "littab.h"
 
-using namespace std;
-
 // pass 1 struct
 struct ParsedLine {
 	string label;

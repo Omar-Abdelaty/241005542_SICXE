@@ -2,8 +2,6 @@
 #include <string>
 #include <map>
 
-using namespace std;
-
 // LITTAB map that maps the literal to its address
 extern map<string, int> LITTAB;
 
