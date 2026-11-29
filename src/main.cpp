@@ -130,12 +130,19 @@ int main() {
 		string label, opcode, operand;
 		parseline(currentline, label, opcode, operand);
 
+		//START
 		if (opcode == "START") {
 			if (operand.empty()) {
 				locctr = 0;
 			}
 			else {
-				locctr = stoi(operand, nullptr, 16);
+				try {
+					locctr = stoi(operand, nullptr, 16);
+				}
+				catch (...) {
+					cout << "Error: START operand must be a valid hex number [" << operand << "]" << endl;
+					return 1;
+				}
 			}
 
 			startaddress = locctr;
