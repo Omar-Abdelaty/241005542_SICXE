@@ -100,7 +100,7 @@ int main() {
 	LITTAB.clear();
 
 	// open file (this is a test file)
-	ifstream inputFile("test/full_sicxe_test.asm");
+	ifstream inputFile("test/actual/full_sicxe_test.asm");
 	
 	if (!inputFile.is_open()) {
 		cout << "Error: Could not open full_sicxe_test.asm" << endl;
