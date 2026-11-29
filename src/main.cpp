@@ -95,6 +95,10 @@ int main() {
 	//run optab
 	initializeOPTAB();
 
+	//RESET
+	SYMTAB.clear();
+	LITTAB.clear();
+
 	// open file (this is a test file)
 	ifstream inputFile("test/full_sicxe_test.asm");
 	
