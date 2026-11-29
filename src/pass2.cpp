@@ -322,7 +322,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                         // (opcode, n, i, x, b, p, e)
                         // shift the opcode to the top 6 bits
-                        int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
+                        int byte1 = OPTAB[searchopcode].hexCode | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         // The displacement is the full 20-bit address.
