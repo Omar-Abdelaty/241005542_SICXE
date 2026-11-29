@@ -288,6 +288,32 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 // format 3 and 4
                 else if (format == 3 || format == 4) {
 
+                    // format 3 and 4
+                else if (format == 3 || format == 4) {
+
+                    // SPECIAL CASE: RSUB takes no operand
+                    if (searchopcode == "RSUB") {
+                        int n = 1;
+                        int i = 1;
+                        int byte1 = OPTAB[searchopcode].hexCode | (n << 1) | i;
+
+                        if (format == 4) {
+                            // +RSUB
+                            int byte2 = (1 << 4);
+                            int format4Instruction = (byte1 << 24) | (byte2 << 16) | 0;
+                            currenttextrecord += tohex(format4Instruction, 8);
+                            // No M record
+                        }
+                        else {
+                            // Regular RSUB
+                            int byte2 = 0;
+                            int format3instruction = (byte1 << 16) | (byte2 << 8) | 0;
+                            currenttextrecord += tohex(format3instruction, 6);
+                        }
+
+                        continue;
+                    }
+
                     // parse operands for flag and clean symbols
                     operandinfo info = parseoperand(operand);
 
