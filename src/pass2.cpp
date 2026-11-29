@@ -73,6 +73,33 @@ int getoperandaddress(string operand) {
     return -1;
 }
 
+// Helper to save the accumulated bytes into a T record and clear the buffer
+void flusht(ObjectFile& obj, string& currenttextrecord, int& currenttextaddress) {
+    if (currenttextrecord.empty()) {
+        return;
+    }
+
+    int start = 0;
+    while (start < (int)currenttextrecord.length()) {
+        int remaining = (int)currenttextrecord.length() - start;
+        int chunk = 60;
+        if (remaining < 60) {
+            chunk = remaining;
+        }
+
+        string chunkstr = currenttextrecord.substr(start, chunk);
+        int bytecount = (int)chunkstr.length() / 2;
+
+        obj.text.push_back("T^" + tohex(currenttextaddress, 6) + "^" + tohex(bytecount, 2) + "^" + chunkstr);
+
+        start += chunk;
+        currenttextaddress += bytecount;
+    }
+
+    // Clear the buffer for the next block of code
+    currenttextrecord = "";
+}
+
 operandinfo parseoperand(string operand) {
     operandinfo info;
     info.cleanSymbol = operand;
@@ -112,21 +139,25 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
     // loops through everyline in pass 1
     for (size_t i = 0; i < programLines.size(); i++) {
-       // cout << "DEBUG: Processing line " << i << ": [" << programLines[i].opcode << "] [" << programLines[i].operand << "]" << endl;
-
         string opcode = programLines[i].opcode;
         string operand = programLines[i].operand;
         int address = programLines[i].address;
 
-        // parse operand test 
-        operandinfo testInfo = parseoperand(operand);
-        cout << "Operand: [" << operand << "] -> Clean: [" << testInfo.cleanSymbol
-            << "] | Imm: " << testInfo.isImmediate
-            << " | Ind: " << testInfo.isIndirect
-            << " | Idx: " << testInfo.isIndexed << endl;
+        // 1. FLUSH if this line creates a gap in memory (directives that don't generate code)
+        if (opcode == "RESW" || opcode == "RESB" || opcode == "LTORG" || opcode == "BASE" || opcode == "NOBASE" || opcode == "END") {
+            flusht(obj, currenttextrecord, currenttextaddress);
+            continue;
+        }
+
+        // 2. FLUSH if the address jumps (e.g., after a RESW)
+        if (address != currenttextaddress + (int)(currenttextrecord.length() / 2)) {
+            flusht(obj, currenttextrecord, currenttextaddress);
+            currenttextaddress = address;
+        }
 
         // Check if it is a directive or an instruction
-        if (opcode == "WORD" || opcode == "BYTE" || opcode == "RESW" || opcode == "RESB") {
+        if (opcode == "WORD" || opcode == "BYTE") {
+         
 
             // WORD (3 bytes)
             if (opcode == "WORD") {
@@ -284,6 +315,9 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         // Total 4 bytes (8 hex characters)
                         int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
                         currenttextrecord += tohex(format4Instruction, 8);
+
+                        // Generate M record for Format 4 relocation
+                        obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
                     }
 
                     else {
@@ -326,20 +360,21 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
-                        // Total 3 bytes (6 hex characters)
                         int format3instruction = (byte1 << 16) | (byte2 << 8) | disp;
                         currenttextrecord += tohex(format3instruction, 6);
+
                     }
+
                 }
             }
         }
     }
 
+    // Flush any remaining bytes at the very end
+    flusht(obj, currenttextrecord, currenttextaddress);
+
     // end record
     obj.end = "E^" + tohex(startAddress, 6);
-
-    // save text record
-    obj.text.push_back("T^" + tohex(startAddress, 6) + "^" + tohex((int)currenttextrecord.length() / 2) + "^" + currenttextrecord);
 
     return obj;
 }

@@ -287,6 +287,10 @@ int main() {
 		cout << finalobj.text[i] << endl;
 	}
 
+	for (size_t i = 0; i < finalobj.modification.size(); i++) {
+		cout << finalobj.modification[i] << endl;
+	}
+
 	cout << finalobj.end << endl;
 
 		inputFile.close(); //close file
