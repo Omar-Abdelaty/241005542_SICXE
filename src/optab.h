@@ -8,7 +8,7 @@ struct opcodeinfo {
     int format;
 };
 
-extern map<string, opcodeinfo> OPTAB;
+extern std::map<string, opcodeinfo> OPTAB;
 
 
 void initializeOPTAB();

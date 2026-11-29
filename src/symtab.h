@@ -9,7 +9,7 @@ struct symbolinfo {
 	bool defined;
 };
 
-extern map<string, symbolinfo> SYMTAB;
+extern std::map<string, symbolinfo> SYMTAB;
 
 bool insertsymbol(const string& symbol, int address);
 bool hassymbol(const string& symbol);
