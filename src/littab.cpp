@@ -1,5 +1,7 @@
 #include "littab.h"
 
+using namespace std;
+
 map<string, int> LITTAB;
 
 bool hasliteral(const string& literal) {

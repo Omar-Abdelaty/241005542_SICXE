@@ -1,5 +1,7 @@
 #include"symtab.h"
 
+using namespace std;
+
 map<string, symbolinfo> SYMTAB;
 
 //checks if symbol is already in SYMTAB

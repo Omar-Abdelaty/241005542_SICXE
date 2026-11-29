@@ -3,6 +3,8 @@
 #include <iomanip> // hex
 #include <sstream> 
 
+using namespace std;
+
 struct operandinfo {
     bool isImmediate = false; // # flag (n=0, i=1)
     bool isIndirect = false;  // @ flag (n=1, i=0)

@@ -2,13 +2,15 @@
 #include <string>
 #include <map>
 
+using namespace std;
+
 // one row struct for optab table
 struct opcodeinfo {
     int hexCode;
     int format;
 };
 
-extern std::map<string, opcodeinfo> OPTAB;
+extern map<string, opcodeinfo> OPTAB;
 
 
 void initializeOPTAB();
