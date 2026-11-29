@@ -95,10 +95,10 @@ int main() {
 	initializeOPTAB();
 
 	// open file (this is a test file)
-	ifstream inputFile("test/addressing_mode_test.asm");
+	ifstream inputFile("test/full_sicxe_test.asm");
 	
 	if (!inputFile.is_open()) {
-		cout << "Error: Could not open addressing_mode_test.asm" << endl;
+		cout << "Error: Could not open full_sicxe_test.asm" << endl;
 		return 1;
 	}
 
