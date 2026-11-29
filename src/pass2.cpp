@@ -130,7 +130,7 @@ operandinfo parseoperand(string operand) {
     return info;
 }
 
-ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName, int baseaddress) {
+ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName, int baseaddress, string endentry) {
     ObjectFile obj;
 
     // Header record
@@ -164,8 +164,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
             // WORD (3 bytes)
             if (opcode == "WORD") {
-                int value = stoi(operand);
-                currenttextrecord += tohex(value, 6); // 3 bytes = 6 hex chars
+                if (operand.empty()) {
+                    cout << "Error: WORD requires a value" << endl;
+                    continue;
+                }
+                int value = 0;
+                try {
+                    value = stoi(operand);
+                }
+                catch (...) {
+                    cout << "Error: WORD operand must be a number" << endl;
+                    continue;
+                }
+                currenttextrecord += tohex(value, 6);
             }
 
             // BYTE (Character or Hex string)

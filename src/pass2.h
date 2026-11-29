@@ -23,4 +23,4 @@ struct ObjectFile {
 };
 
 // pass two function
-ObjectFile runpass2(vector<ParsedLine>& programlines, int startaddress, int programlength, string programname, int baseaddress);
+ObjectFile runpass2(vector<ParsedLine>& programlines, int startaddress, int programlength, string programname, int baseaddress, string endentry);

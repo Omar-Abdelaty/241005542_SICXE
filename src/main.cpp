@@ -210,17 +210,37 @@ int main() {
 
 		// RESW
 		else if (opcode == "RESW") {
-			int count = stoi(operand); //string to integer conversion
+			if (operand.empty()) {
+				cout << "Error: RESW requires a count" << endl;
+				break;
+			}
+			int count = 0;
+			try {
+				count = stoi(operand);
+			}
+			catch (...) {
+				cout << "Error: RESW operand must be a number" << endl;
+				break;
+			}
 			instsize = 3 * count;
-			cout << "ADDR: 0x" << hex << locctr << dec << " | RESW | Reserving: " << instsize << " Bytes" << endl;
 			locctr = locctr + instsize;
 		}
 
 		// RESB
 		else if (opcode == "RESB") {
-			int count = stoi(operand);
+			if (operand.empty()) {
+				cout << "Error: RESB requires a count" << endl;
+				break;
+			}
+			int count = 0;
+			try {
+				count = stoi(operand);
+			}
+			catch (...) {
+				cout << "Error: RESB operand must be a number" << endl;
+				break;
+			}
 			instsize = count;
-			cout << "ADDR: 0x" << hex << locctr << dec << " | RESB | Reserving: " << instsize << " Bytes" << endl;
 			locctr = locctr + instsize;
 		}
 
