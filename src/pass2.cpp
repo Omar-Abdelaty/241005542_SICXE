@@ -146,14 +146,17 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
         string operand = programLines[i].operand;
         int address = programLines[i].address;
 
-        // 1. FLUSH if this line creates a gap in memory (directives that don't generate code)
+        // FLUSH if this line creates a gap in memory
         if (opcode == "RESW" || opcode == "RESB" || opcode == "LTORG" || opcode == "BASE" || opcode == "NOBASE" || opcode == "END") {
             flusht(obj, currenttextrecord, currenttextaddress);
             continue;
         }
 
-        // 2. FLUSH if the address jumps (e.g., after a RESW)
-        if (address != currenttextaddress + (int)(currenttextrecord.length() / 2)) {
+        // FLUSH if the address jumps
+        if (currenttextrecord.empty()) {
+            currenttextaddress = address;
+        }
+        else if (address != currenttextaddress + (int)(currenttextrecord.length() / 2)) {
             flusht(obj, currenttextrecord, currenttextaddress);
             currenttextaddress = address;
         }
