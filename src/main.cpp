@@ -107,6 +107,8 @@ int main() {
 
 	int baseaddress = -1;
 
+	string endentry = "";
+
 	vector<ParsedLine> programlines;
 
 	int startaddress = 0;
@@ -237,8 +239,30 @@ int main() {
 			locctr = locctr + instsize;
 		}
 
-		//END
 		else if (opcode == "END") {
+			// Allocate any remaining unallocated literals
+			map<string, int>::iterator it;
+			for (it = LITTAB.begin(); it != LITTAB.end(); it++) {
+				if (it->second == 0) {
+					it->second = locctr;
+					string lit = it->first;
+					int size = 0;
+					if (lit[1] == 'C') {
+						size = (int)lit.length() - 4;
+					}
+					else if (lit[1] == 'X') {
+						size = ((int)lit.length() - 4) / 2;
+					}
+					locctr = locctr + size;
+				}
+			}
+
+			// END may specify an entry point operand
+			if (!operand.empty()) {
+				// i will pass it to Pass 2
+				endentry = operand;
+			}
+
 			cout << "Reached END directive, Pass 1 Complete." << endl;
 			break;
 		}
