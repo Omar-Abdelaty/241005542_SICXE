@@ -284,11 +284,8 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     int fullByte = (opcodehex << 8) | (r1 << 4) | r2;
                     currenttextrecord += tohex(fullByte, 4);
                 }
-                
+               
                 // format 3 and 4
-                else if (format == 3 || format == 4) {
-
-                    // format 3 and 4
                 else if (format == 3 || format == 4) {
 
                     // SPECIAL CASE: RSUB takes no operand
@@ -381,38 +378,26 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                             }
                         }
                         else {
-                            // Your existing PC-relative and Base-relative logic goes here
-                        }
+                            int pc = address + 3;
+                            int pcDisp = TA - pc;
 
-                        // Calculate PC-relative displacement
-                        // PC is the address of the NEXT instruction (address + 3)
-                        int pc = address + 3;
-                        int pcDisp = TA - pc;
-
-                        // Check if the displacement fits in 12 bits (-2048 to 2047)
-                        if (pcDisp >= -2048 && pcDisp <= 2047) {
-                            p = 1; // Use PC-relative
-                            disp = pcDisp & 0xFFF; // Mask to 12 bits
-                        }
-
-                        else {
-                            // Base-relative
-                            // Calculate the displacement from the base address
-                            int baseDisp = TA - baseaddress;
-
-                            // Check if it fits in 12 bits (0 to 4095)
-                            if (baseaddress != -1 && baseDisp >= 0 && baseDisp <= 4095) {
-                                b = 1; // Set base flag
-                                p = 0; // Clear PC flag
-                                disp = baseDisp & 0xFFF; // Mask to 12 bits
+                            if (pcDisp >= -2048 && pcDisp <= 2047) {
+                                p = 1;
+                                disp = pcDisp & 0xFFF;
                             }
                             else {
-                                cout << "Error: Displacement too large for PC or Base relative!" << endl;
-                                // We will just set disp to 0 to prevent a crash
-                                disp = 0;
+                                int baseDisp = TA - baseaddress;
+                                if (baseaddress != -1 && baseDisp >= 0 && baseDisp <= 4095) {
+                                    b = 1;
+                                    p = 0;
+                                    disp = baseDisp & 0xFFF;
+                                }
+                                else {
+                                    cout << "Error: Displacement too large for PC or Base relative!" << endl;
+                                    disp = 0;
+                                }
                             }
                         }
-
                         // Combine the first 2 bytes
                         int byte1 = (OPTAB[searchopcode].hexCode << 2) | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
