@@ -9,7 +9,7 @@ struct operandinfo {
     bool isImmediate = false; // # flag (n=0, i=1)
     bool isIndirect = false;  // @ flag (n=1, i=0)
     bool isIndexed = false;   // ,X flag (x=1)
-    string cleanSymbol = ""; 
+    string cleanSymbol = "";
 };
 
 // helper function converts integers to 2 character HEX string
@@ -31,7 +31,7 @@ int getRegCode(string reg) {
     if (reg == "F") return 6;
     if (reg == "PC") return 8;
     if (reg == "SW") return 9;
-    
+
     return -1;
 }
 
@@ -139,6 +139,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     // T record bytes are accumulated in this string
     string currenttextrecord = "";
     int currenttextaddress = startAddress;
+    int currentbase = -1;
 
     // loops through everyline in pass 1
     for (size_t i = 0; i < programLines.size(); i++) {
@@ -146,8 +147,20 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
         string operand = programLines[i].operand;
         int address = programLines[i].address;
 
+        // track BASE and NOBASE during pass 2
+        if (opcode == "BASE") {
+            flusht(obj, currenttextrecord, currenttextaddress);
+            currentbase = hassymbol(operand) ? getsymboladdress(operand) : -1;
+            continue;
+        }
+        if (opcode == "NOBASE") {
+            flusht(obj, currenttextrecord, currenttextaddress);
+            currentbase = -1;
+            continue;
+        }
+
         // FLUSH if this line creates a gap in memory
-        if (opcode == "RESW" || opcode == "RESB" || opcode == "LTORG" || opcode == "BASE" || opcode == "NOBASE" || opcode == "END") {
+        if (opcode == "RESW" || opcode == "RESB" || opcode == "LTORG" || opcode == "END") {
             flusht(obj, currenttextrecord, currenttextaddress);
             continue;
         }
@@ -161,12 +174,26 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
             currenttextaddress = address;
         }
 
-        // Check if it is a directive or an instruction
-        if (opcode == "WORD" || opcode == "BYTE") {
-         
+        // Check if it is a directive or literal
+        if (opcode == "WORD" || opcode == "BYTE" || opcode == "LITERAL") {
+
+            // LITERAL (=C'...' or =X'...')
+            if (opcode == "LITERAL") {
+                if (operand.length() >= 5 && operand[0] == '=' && operand[1] == 'C') {
+                    string chars = operand.substr(3, operand.length() - 4);
+                    for (size_t j = 0; j < chars.length(); j++) {
+                        int asciiVal = (unsigned char)chars[j];
+                        currenttextrecord += tohex(asciiVal, 2);
+                    }
+                }
+                else if (operand.length() >= 5 && operand[0] == '=' && operand[1] == 'X') {
+                    string hexChars = operand.substr(3, operand.length() - 4);
+                    currenttextrecord += hexChars;
+                }
+            }
 
             // WORD (3 bytes)
-            if (opcode == "WORD") {
+            else if (opcode == "WORD") {
                 if (operand.empty()) {
                     cout << "Error: WORD requires a value" << endl;
                     continue;
@@ -208,16 +235,13 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     currenttextrecord += hexChars;
                 }
             }
-
-            // RESW and RESB
-            // RESW and RESB don't generate object code
         }
 
         else {
             // It's an instruction from the OPTAB
             string searchopcode = opcode;
             bool isformat4 = false;
-            
+
             if (!searchopcode.empty() && searchopcode[0] == '+') {
                 isformat4 = true;
                 searchopcode = searchopcode.substr(1);
@@ -228,14 +252,12 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 if (isformat4) format = 4;
 
                 // format 1
-
                 if (format == 1) {
                     // just the opcode
                     currenttextrecord += tohex(OPTAB[searchopcode].hexCode);
                 }
-                
+
                 // format 2
-       
                 else if (format == 2) {
                     int opcodehex = OPTAB[searchopcode].hexCode;
                     int r1 = 0;
@@ -284,7 +306,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     int fullByte = (opcodehex << 8) | (r1 << 4) | r2;
                     currenttextrecord += tohex(fullByte, 4);
                 }
-               
+
                 // format 3 and 4
                 else if (format == 3 || format == 4) {
 
@@ -322,20 +344,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         n = 0;
                         i = 1;
                     }
-
                     else if (info.isIndirect == true) {
                         n = 1;
                         i = 0;
                     }
 
                     int x = 0;
-
                     if (info.isIndexed == true) {
                         x = 1;
                     }
 
                     // get target address
                     int TA = getoperandaddress(info.cleanSymbol);
+                    bool isSymOrLit = hassymbol(info.cleanSymbol) || hasliteral(info.cleanSymbol);
 
                     if (format == 4) {
                         // Format 4: e=1, b=0, p=0. 20-bit address.
@@ -343,8 +364,6 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int b = 0;
                         int p = 0;
 
-                        // (opcode, n, i, x, b, p, e)
-                        // shift the opcode to the top 6 bits
                         int byte1 = OPTAB[searchopcode].hexCode | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
@@ -357,11 +376,10 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
                         currenttextrecord += tohex(format4Instruction, 8);
 
-                        if (TA != -1) {
+                        if (TA != -1 && isSymOrLit) {
                             obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
                         }
                     }
-
                     else {
                         // Format 3: e=0, 12-bit displacement
                         int e = 0;
@@ -369,7 +387,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int p = 0;
                         int disp = 0;
 
-                        if (info.isImmediate == true) {
+                        if (info.isImmediate && !isSymOrLit) {
                             p = 0;
                             b = 0;
                             disp = TA & 0xFFF;
@@ -387,8 +405,8 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                 disp = pcDisp & 0xFFF;
                             }
                             else {
-                                int baseDisp = TA - baseaddress;
-                                if (baseaddress != -1 && baseDisp >= 0 && baseDisp <= 4095) {
+                                int baseDisp = TA - currentbase;
+                                if (currentbase != -1 && baseDisp >= 0 && baseDisp <= 4095) {
                                     b = 1;
                                     p = 0;
                                     disp = baseDisp & 0xFFF;
@@ -399,21 +417,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                 }
                             }
                         }
+
                         // Combine the first 2 bytes
                         int byte1 = OPTAB[searchopcode].hexCode | (n << 1) | i;
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         int format3instruction = (byte1 << 16) | (byte2 << 8) | disp;
                         currenttextrecord += tohex(format3instruction, 6);
-
                     }
-
                 }
             }
-
             else {
                 cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
-}
+            }
         }
     }
 
