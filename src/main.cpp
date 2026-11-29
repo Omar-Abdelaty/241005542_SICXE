@@ -130,15 +130,17 @@ int main() {
 		string label, opcode, operand;
 		parseline(currentline, label, opcode, operand);
 
-		//checks if the current line is the start
 		if (opcode == "START") {
-			locctr = stoi(operand, nullptr, 16); //string to integer and 16 means HEX so from string to hex
+			if (operand.empty()) {
+				locctr = 0;
+			}
+			else {
+				locctr = stoi(operand, nullptr, 16);
+			}
 
-			//store start address and program name
 			startaddress = locctr;
 			programname = label;
 
-			//checks for label for start (program name) and inserts it into SYMTAB
 			if (!label.empty()) {
 				insertsymbol(label, locctr);
 			}
