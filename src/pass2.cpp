@@ -179,7 +179,8 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     cout << "Error: WORD operand must be a number" << endl;
                     continue;
                 }
-                currenttextrecord += tohex(value, 6);
+                // Mask to 24 bits before formatting
+                currenttextrecord += tohex(value & 0xFFFFFF, 6);
             }
 
             // BYTE (Character or Hex string)
