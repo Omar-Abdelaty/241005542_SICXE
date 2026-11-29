@@ -2,6 +2,7 @@
 #include<string>
 #include<fstream>
 #include<vector>
+#include<algorithm>
 #include"optab.h"
 #include"symtab.h"
 #include"littab.h"
@@ -370,6 +371,8 @@ int main() {
 	cout << "\n    OBJECT CODE    " << endl;
 	cout << endl;
 	cout << finalobj.header << endl;
+
+	sort(finalobj.modification.begin(), finalobj.modification.end());
 
 	for (size_t i = 0; i < finalobj.text.size(); i++) {
 		cout << finalobj.text[i] << endl;
