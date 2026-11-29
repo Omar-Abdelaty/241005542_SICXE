@@ -340,11 +340,13 @@ int main() {
 
 		// BASE
 		else if (opcode == "BASE") {
-			// Look for symbol in SYMTAB
 			if (hassymbol(operand)) {
 				baseaddress = getsymboladdress(operand);
 			}
-		}
+			else {
+				cout << "Error: BASE symbol [" << operand << "] not found in SYMTAB" << endl;
+			}
+			}
 
 		// NOBASE
 		else if (opcode == "NOBASE") {
