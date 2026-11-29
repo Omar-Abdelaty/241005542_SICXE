@@ -100,7 +100,7 @@ operandinfo parseoperand(string operand) {
     return info;
 }
 
-ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName) {
+ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName, int baseaddress) {
     ObjectFile obj;
 
     // Header record
@@ -208,16 +208,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int count = stoi(countStr);
                         r2 = count - 1; // Encode count minus 1 in the second field
                     }
+
                     // SVC 
                     else if (searchopcode == "SVC") {
                         r1 = stoi(operand);
                         r2 = 0;
                     }
+
                     // CLEAR & TIXR
                     else if (searchopcode == "CLEAR" || searchopcode == "TIXR") {
                         r1 = getRegCode(operand);
                         r2 = 0;
                     }
+
                     // Two registers 
                     else {
                         size_t comma = operand.find(',');
@@ -247,6 +250,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         n = 0;
                         i = 1;
                     }
+
                     else if (info.isIndirect == true) {
                         n = 1;
                         i = 0;
@@ -281,6 +285,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
                         currenttextrecord += tohex(format4Instruction, 8);
                     }
+
                     else {
                         // Format 3: e=0, 12-bit displacement
                         int e = 0;
@@ -298,10 +303,23 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                             p = 1; // Use PC-relative
                             disp = pcDisp & 0xFFF; // Mask to 12 bits
                         }
+
                         else {
-                            // Base-relative goes here
-                            //this is a placeholder
-                            disp = 0;
+                            // Base-relative
+                            // Calculate the displacement from the base address
+                            int baseDisp = TA - baseaddress;
+
+                            // Check if it fits in 12 bits (0 to 4095)
+                            if (baseaddress != -1 && baseDisp >= 0 && baseDisp <= 4095) {
+                                b = 1; // Set base flag
+                                p = 0; // Clear PC flag
+                                disp = baseDisp & 0xFFF; // Mask to 12 bits
+                            }
+                            else {
+                                cout << "Error: Displacement too large for PC or Base relative!" << endl;
+                                // We will just set disp to 0 to prevent a crash
+                                disp = 0;
+                            }
                         }
 
                         // Combine the first 2 bytes

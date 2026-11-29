@@ -105,6 +105,8 @@ int main() {
 	int locctr = 0;
 	string currentline;
 
+	int baseaddress = -1;
+
 	vector<ParsedLine> programlines;
 
 	int startaddress = 0;
@@ -248,6 +250,19 @@ int main() {
 			// (i will complete this loops logic later).
 		}
 
+		// BASE
+		else if (opcode == "BASE") {
+			// Look for symbol in SYMTAB
+			if (hassymbol(operand)) {
+				baseaddress = getsymboladdress(operand);
+			}
+		}
+
+		// NOBASE
+		else if (opcode == "NOBASE") {
+			baseaddress = -1;
+		}
+
 		else {
 			cout << "Error: [" << opcode << "]" << " is an invalid OPCODE or Directive" << endl;
 		}
@@ -259,7 +274,7 @@ int main() {
 	//cout << "DEBUG: Starting Pass 2..." << endl;
 	
 	// start pass 2
-	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname);
+	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress);
 
 	//cout << "DEBUG: Pass 2 returned!" << endl;
 	
