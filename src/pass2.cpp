@@ -36,7 +36,12 @@ int getRegCode(string reg) {
 }
 
 int getoperandaddress(string operand) {
-    // check for literal
+    // Check for empty operand
+    if (operand.empty()) {
+        return -1;
+    }
+
+    // Check for literal
     if (operand[0] == '=') {
         if (hasliteral(operand)) {
             return getliteraladdress(operand);
@@ -44,11 +49,14 @@ int getoperandaddress(string operand) {
         return -1;
     }
 
-    // check if its a number
+    // Check if it is a symbol in SYMTAB
+    if (hassymbol(operand)) {
+        return getsymboladdress(operand);
+    }
+
+    // Try to parse as a number
     try {
         bool isHex = false;
-
-        // HEX check
         for (size_t i = 0; i < operand.length(); i++) {
             if (operand[i] >= 'A' && operand[i] <= 'F') {
                 isHex = true;
@@ -64,13 +72,8 @@ int getoperandaddress(string operand) {
         }
     }
     catch (...) {
-        // check SYMTAB to see if it is a symbol
-        if (hassymbol(operand)) {
-            return getsymboladdress(operand);
-        }
+        return -1;
     }
-
-    return -1;
 }
 
 // Helper to save the accumulated bytes into a T record and clear the buffer
