@@ -12,6 +12,7 @@ struct ParsedLine {
 	string opcode = "";
 	string operand = "";
 	int address = 0;
+	int linenumber = 0;
 };
 
 // record struct
@@ -20,6 +21,7 @@ struct ObjectFile {
 	vector<string> text;
 	vector<string> modification;
 	string end;
+	bool error = false;
 };
 
 // pass two function

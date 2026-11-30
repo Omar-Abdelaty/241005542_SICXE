@@ -135,7 +135,7 @@ int main() {
 
 	// open file (this is a test file)
 	ifstream inputFile("test/actual/full_sicxe_test.asm");
-	
+
 	if (!inputFile.is_open()) {
 		cout << "Error: Could not open full_sicxe_test.asm" << endl;
 		return 1;
@@ -153,8 +153,12 @@ int main() {
 	int startaddress = 0;
 	string programname = "";
 
+	bool error = false;
+	int linenumber = 0;
+
 	// read file
 	while (getline(inputFile, currentline)) {
+		linenumber++;
 
 		if (currentline.empty()) {
 			continue;
@@ -180,6 +184,7 @@ int main() {
 				}
 				catch (...) {
 					cout << "Error: START operand must be a valid hex number [" << operand << "]" << endl;
+					error = true;
 					return 1;
 				}
 			}
@@ -215,6 +220,7 @@ int main() {
 			bool inserted = insertsymbol(label, locctr);
 			if (!inserted) {
 				cout << "Error: Duplicate symbol [" << label << "] at 0x" << hex << locctr << dec << endl;
+				error = true;
 			}
 		}
 
@@ -258,6 +264,7 @@ int main() {
 		else if (opcode == "RESW") {
 			if (operand.empty()) {
 				cout << "Error: RESW requires a count" << endl;
+				error = true;
 				break;
 			}
 			int count = 0;
@@ -266,6 +273,7 @@ int main() {
 			}
 			catch (...) {
 				cout << "Error: RESW operand must be a number" << endl;
+				error = true;
 				break;
 			}
 			instsize = 3 * count;
@@ -276,6 +284,7 @@ int main() {
 		else if (opcode == "RESB") {
 			if (operand.empty()) {
 				cout << "Error: RESB requires a count" << endl;
+				error = true;
 				break;
 			}
 			int count = 0;
@@ -284,6 +293,7 @@ int main() {
 			}
 			catch (...) {
 				cout << "Error: RESB operand must be a number" << endl;
+				error = true;
 				break;
 			}
 			instsize = count;
@@ -294,6 +304,7 @@ int main() {
 		else if (opcode == "BYTE") {
 			if (operand.length() < 4 || operand[1] != '\'' || operand[operand.length() - 1] != '\'') {
 				cout << "Error: Malformed BYTE operand [" << operand << "]" << endl;
+				error = true;
 				break;
 			}
 
@@ -304,12 +315,14 @@ int main() {
 				int hexDigits = (int)operand.length() - 3;
 				if (hexDigits % 2 != 0) {
 					cout << "Error: BYTE X literal must have an even number of hex digits [" << operand << "]" << endl;
+					error = true;
 					break;
 				}
 				instsize = hexDigits / 2;
 			}
 			else {
 				cout << "Error: BYTE must start with C or X [" << operand << "]" << endl;
+				error = true;
 				break;
 			}
 
@@ -331,11 +344,11 @@ int main() {
 		}
 
 		// LTORG
-			else if (opcode == "LTORG") {
-				cout << "LTORG found, Allocating literals..." << endl;
-				allocateliterals(programlines, locctr, true);
-			}
-		
+		else if (opcode == "LTORG") {
+			cout << "LTORG found, Allocating literals..." << endl;
+			allocateliterals(programlines, locctr, true);
+		}
+
 
 		// BASE
 		else if (opcode == "BASE") {
@@ -344,8 +357,9 @@ int main() {
 			}
 			else {
 				cout << "Error: BASE symbol [" << operand << "] not found in SYMTAB" << endl;
+				error = true;
 			}
-			}
+		}
 
 		// NOBASE
 		else if (opcode == "NOBASE") {
@@ -354,10 +368,12 @@ int main() {
 
 		else {
 			cout << "Error: [" << opcode << "]" << " is an invalid OPCODE or Directive" << endl;
+			error = true;
 		}
 
 		if (locctr > 0xFFFFF) {
 			cout << "Error: Location counter overflow (exceeded 0xFFFFF)" << endl;
+			error = true;
 			break;
 		}
 	}// end of pass 1
@@ -366,12 +382,18 @@ int main() {
 	int programlength = locctr - startaddress;
 
 	//cout << "DEBUG: Starting Pass 2..." << endl;
-	
+
 	// start pass 2
 	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress, endentry);
 
 	//cout << "DEBUG: Pass 2 returned!" << endl;
-	
+
+	if (error || finalobj.error) {
+		cout << "\nAssembly failed: object code suppressed due to errors." << endl;
+		inputFile.close();
+		return 1;
+	}
+
 	//temp print function for testing
 	cout << "\n    OBJECT CODE    " << endl;
 	cout << endl;
@@ -389,6 +411,6 @@ int main() {
 
 	cout << finalobj.end << endl;
 
-		inputFile.close(); //close file
-		return 0;
+	inputFile.close(); //close file
+	return 0;
 }
