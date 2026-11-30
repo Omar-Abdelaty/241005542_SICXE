@@ -125,7 +125,14 @@ void parseline(const string& line, string& label, string& opcode, string& operan
 	}
 }
 
-int main() {
+int main(int argc, char* argv[]) {
+
+	if (argc < 2) {
+		cout << "Usage: sicxe_assembler.exe <path/to/input.asm>" << endl;
+		return 1;
+	}
+
+	string inputPath = argv[1];
 
 	//run optab
 	initializeOPTAB();
@@ -134,11 +141,10 @@ int main() {
 	SYMTAB.clear();
 	LITTAB.clear();
 
-	// open file (this is a test file)
-	ifstream inputFile("test/actual/04_PASS2_ERRORS.asm");
+	ifstream inputFile(inputPath);
 
 	if (!inputFile.is_open()) {
-		cout << "Error: Could not open 04_PASS2_ERRORS.asm" << endl;
+		cout << "Error: Could not open " << inputPath << endl;
 		return 1;
 	}
 
