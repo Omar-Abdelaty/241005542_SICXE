@@ -166,13 +166,22 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
         string opcode = programLines[i].opcode;
         string operand = programLines[i].operand;
         int address = programLines[i].address;
+        int linenum = programLines[i].linenumber;
 
-        // track BASE and NOBASE during pass 2
+        // track BASE and NOBASE during pass 2 (SYMTAB is complete here)
         if (opcode == "BASE") {
             flusht(obj, currentgroups, currenttextaddress);
-            currentbase = hassymbol(operand) ? getsymboladdress(operand) : -1;
+            if (hassymbol(operand)) {
+                currentbase = getsymboladdress(operand);
+            }
+            else {
+                cout << "Error [Line " << linenum << "]: BASE symbol [" << operand << "] not found in SYMTAB" << endl;
+                obj.error = true;
+                currentbase = -1;
+            }
             continue;
         }
+
         if (opcode == "NOBASE") {
             flusht(obj, currentgroups, currenttextaddress);
             currentbase = -1;
@@ -222,24 +231,44 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 }
             }
 
-            // WORD (3 bytes)
+            // WORD (3 bytes or relocatable symbol)
             else if (opcode == "WORD") {
                 if (operand.empty()) {
-                    cout << "Error: WORD requires a value" << endl;
+                    cout << "Error [Line " << linenum << "]: WORD requires a value" << endl;
                     obj.error = true;
                     continue;
                 }
-                int value = 0;
-                try {
-                    value = stoi(operand);
+
+                if (hassymbol(operand)) {
+                    int symAddr = getsymboladdress(operand);
+                    addGroup(obj, currentgroups, currenttextaddress, tohex(symAddr & 0xFFFFFF, 6));
+                    int mOffset = address - startAddress;
+                    obj.modification.push_back("M^" + tohex(mOffset, 6) + "^06");
                 }
-                catch (...) {
-                    cout << "Error: WORD operand must be a number" << endl;
-                    obj.error = true;
-                    continue;
+                else {
+                    int value = 0;
+                    try {
+                        size_t idx = 0;
+                        value = stoi(operand, &idx);
+                        if (idx != operand.length()) {
+                            throw invalid_argument("invalid characters");
+                        }
+                    }
+                    catch (...) {
+                        cout << "Error [Line " << linenum << "]: WORD operand [" << operand << "] must be a valid number or symbol" << endl;
+                        obj.error = true;
+                        continue;
+                    }
+
+                    if (value < -8388608 || value > 16777215) {
+                        cout << "Error [Line " << linenum << "]: WORD value out of 24-bit range" << endl;
+                        obj.error = true;
+                        continue;
+                    }
+
+                    // Mask to 24 bits before formatting
+                    addGroup(obj, currentgroups, currenttextaddress, tohex(value & 0xFFFFFF, 6));
                 }
-                // Mask to 24 bits before formatting
-                addGroup(obj, currentgroups, currenttextaddress, tohex(value & 0xFFFFFF, 6));
             }
 
             // BYTE (Character or Hex string)
@@ -298,47 +327,68 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     int r1 = 0;
                     int r2 = 0;
 
-                    // SHIFTL & SHIFTR
+                    // SHIFTL & SHIFTR (count 1..16 -> r2 = count - 1)
                     if (searchopcode == "SHIFTL" || searchopcode == "SHIFTR") {
                         size_t comma = operand.find(',');
+                        if (comma == string::npos) {
+                            cout << "Error [Line " << linenum << "]: " << searchopcode << " requires register and shift count" << endl;
+                            obj.error = true;
+                            continue;
+                        }
                         string reg = operand.substr(0, comma);
                         string countStr = operand.substr(comma + 1);
 
                         r1 = getRegCode(reg);
-
-                        // Safety check
                         if (r1 == -1) {
-                            cout << "Error: Invalid register [" << reg << "]" << endl;
+                            cout << "Error [Line " << linenum << "]: Invalid register [" << reg << "] in " << searchopcode << endl;
                             obj.error = true;
                             r1 = 0;
-                        }
-
-                        if (countStr.empty()) {
-                            countStr = "0";
                         }
 
                         int count = 0;
                         try {
-                            count = stoi(countStr);
+                            size_t idx = 0;
+                            count = stoi(countStr, &idx);
+                            if (idx != countStr.length()) {
+                                throw invalid_argument("invalid characters");
+                            }
                         }
                         catch (...) {
-                            cout << "Error: Invalid shift count [" << countStr << "]" << endl;
+                            cout << "Error [Line " << linenum << "]: Invalid shift count [" << countStr << "] in " << searchopcode << endl;
                             obj.error = true;
-                            count = 0;
+                            count = 1;
+                        }
+
+                        if (count < 1 || count > 16) {
+                            cout << "Error [Line " << linenum << "]: Shift count out of range (1..16) in " << searchopcode << endl;
+                            obj.error = true;
+                            count = 1;
                         }
                         r2 = count - 1;
                     }
 
-                    // SVC 
+                    // SVC (service number 0..15)
                     else if (searchopcode == "SVC") {
+                        int svcNum = 0;
                         try {
-                            r1 = stoi(operand);
+                            size_t idx = 0;
+                            svcNum = stoi(operand, &idx);
+                            if (idx != operand.length()) {
+                                throw invalid_argument("invalid characters");
+                            }
                         }
                         catch (...) {
-                            cout << "Error: Invalid SVC number [" << operand << "]" << endl;
+                            cout << "Error [Line " << linenum << "]: Invalid SVC number [" << operand << "]" << endl;
                             obj.error = true;
-                            r1 = 0;
+                            svcNum = 0;
                         }
+
+                        if (svcNum < 0 || svcNum > 15) {
+                            cout << "Error [Line " << linenum << "]: SVC number out of range (0..15)" << endl;
+                            obj.error = true;
+                            svcNum = 0;
+                        }
+                        r1 = svcNum;
                         r2 = 0;
                     }
 
@@ -347,7 +397,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         r1 = getRegCode(operand);
 
                         if (r1 == -1) {
-                            cout << "Error: Invalid register [" << operand << "]" << endl;
+                            cout << "Error [Line " << linenum << "]: Invalid register [" << operand << "] in " << searchopcode << endl;
                             obj.error = true;
                             r1 = 0;
                         }
@@ -355,9 +405,14 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         r2 = 0;
                     }
 
-                    // Two registers 
+                    // Two registers
                     else {
                         size_t comma = operand.find(',');
+                        if (comma == string::npos) {
+                            cout << "Error [Line " << linenum << "]: " << searchopcode << " requires two registers" << endl;
+                            obj.error = true;
+                            continue;
+                        }
                         string reg1 = operand.substr(0, comma);
                         string reg2 = operand.substr(comma + 1);
 
@@ -365,7 +420,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         r2 = getRegCode(reg2);
 
                         if (r1 == -1 || r2 == -1) {
-                            cout << "Error: Invalid register in [" << operand << "]" << endl;
+                            cout << "Error [Line " << linenum << "]: Invalid register in [" << operand << "]" << endl;
                             obj.error = true;
                             if (r1 == -1) r1 = 0;
                             if (r2 == -1) r2 = 0;
@@ -427,7 +482,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     int TA = getoperandaddress(info.cleanSymbol);
 
                     if (TA == -1) {
-                        cout << "Error: Undefined symbol or literal [" << info.cleanSymbol << "]" << endl;
+                        cout << "Error [Line " << linenum << "]: Undefined symbol or literal [" << info.cleanSymbol << "]" << endl;
                         obj.error = true;
                     }
 
@@ -452,7 +507,8 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         addGroup(obj, currentgroups, currenttextaddress, tohex(format4Instruction, 8));
 
                         if (TA != -1 && isSymOrLit) {
-                            obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
+                            int mOffset = (address + 1) - startAddress;
+                            obj.modification.push_back("M^" + tohex(mOffset, 6) + "^05");
                         }
                     }
                     else {
@@ -470,7 +526,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                 disp = 0; // Prevent garbage encoding
                             }
                             else if (TA > 0xFFF || TA < 0) {
-                                cout << "Error: Immediate value [" << operand << "] too large or invalid for Format 3" << endl;
+                                cout << "Error [Line " << linenum << "]: Immediate value [" << operand << "] out of 12-bit range for Format 3" << endl;
                                 obj.error = true;
                                 disp = 0;
                             }
@@ -478,6 +534,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                 disp = TA & 0xFFF;
                             }
                         }
+
                         else {
                             int pc = address + 3;
                             int pcDisp = TA - pc;
@@ -494,7 +551,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                     disp = baseDisp & 0xFFF;
                                 }
                                 else {
-                                    cout << "Error: Displacement too large for PC or Base relative!" << endl;
+                                    cout << "Error [Line " << linenum << "]: Displacement too large for PC or Base relative!" << endl;
                                     obj.error = true;
                                 }
                             }
@@ -510,7 +567,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 }
             }
             else {
-                cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
+                cout << "Error [Line " << linenum << "]: Displacement too large for PC or Base relative!" << endl;
                 obj.error = true;
             }
         }
@@ -520,10 +577,16 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     flusht(obj, currentgroups, currenttextaddress);
 
     // end record
-    int entryAddress = firstexe;
+    int entryAddress = (firstexe != -1) ? firstexe : startAddress;
     if (!endentry.empty()) {
         int parsedEntry = getoperandaddress(endentry);
-        if (parsedEntry != -1) entryAddress = parsedEntry;
+        if (parsedEntry != -1) {
+            entryAddress = parsedEntry;
+        }
+        else {
+            cout << "Error [Line " << (programLines.empty() ? 0 : programLines.back().linenumber) << "]: END symbol [" << endentry << "] not found in SYMTAB" << endl;
+            obj.error = true;
+        }
     }
     obj.end = "E^" + tohex(entryAddress, 6);
 
