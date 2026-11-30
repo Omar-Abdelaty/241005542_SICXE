@@ -1,3 +1,4 @@
+
 #include "pass2.h"
 #include <iostream>
 #include <iomanip> // hex
@@ -77,30 +78,42 @@ int getoperandaddress(string operand) {
 }
 
 // Helper to save the accumulated bytes into a T record and clear the buffer
-void flusht(ObjectFile& obj, string& currenttextrecord, int& currenttextaddress) {
-    if (currenttextrecord.empty()) {
+void flusht(ObjectFile& obj, vector<string>& currentgroups, int& currenttextaddress) {
+    if (currentgroups.empty()) {
         return;
     }
 
-    int start = 0;
-    while (start < (int)currenttextrecord.length()) {
-        int remaining = (int)currenttextrecord.length() - start;
-        int chunk = 60;
-        if (remaining < 60) {
-            chunk = remaining;
-        }
-
-        string chunkstr = currenttextrecord.substr(start, chunk);
-        int bytecount = (int)chunkstr.length() / 2;
-
-        obj.text.push_back("T^" + tohex(currenttextaddress, 6) + "^" + tohex(bytecount, 2) + "^" + chunkstr);
-
-        start += chunk;
-        currenttextaddress += bytecount;
+    int totalbytes = 0;
+    for (size_t i = 0; i < currentgroups.size(); i++) {
+        totalbytes += (int)currentgroups[i].length() / 2;
     }
 
-    // Clear the buffer for the next block of code
-    currenttextrecord = "";
+    // Build the T record with carets between groups
+    string trecord = "T^" + tohex(currenttextaddress, 6) + "^" + tohex(totalbytes, 2) + "^";
+
+    for (size_t i = 0; i < currentgroups.size(); i++) {
+        trecord += currentgroups[i];
+        if (i < currentgroups.size() - 1) {
+            trecord += "^"; // Add caret between groups
+        }
+    }
+
+    obj.text.push_back(trecord);
+    currenttextaddress += totalbytes;
+    currentgroups.clear();
+}
+
+void addGroup(ObjectFile& obj, vector<string>& groups, int& addr, string newgroup) {
+    int currentbytes = 0;
+    for (size_t i = 0; i < groups.size(); i++) {
+        currentbytes += (int)groups[i].length() / 2;
+    }
+    int newbytes = (int)newgroup.length() / 2;
+
+    if (currentbytes + newbytes > 30) {
+        flusht(obj, groups, addr);
+    }
+    groups.push_back(newgroup);
 }
 
 operandinfo parseoperand(string operand) {
@@ -144,7 +157,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     obj.header = "H^" + paddedname + "^" + tohex(startAddress, 6) + "^" + tohex(programLength, 6);
 
     // T record bytes are accumulated in this string
-    string currenttextrecord = "";
+    vector<string> currentgroups;
     int currenttextaddress = startAddress;
     int currentbase = -1;
 
@@ -156,28 +169,33 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
         // track BASE and NOBASE during pass 2
         if (opcode == "BASE") {
-            flusht(obj, currenttextrecord, currenttextaddress);
+            flusht(obj, currentgroups, currenttextaddress);
             currentbase = hassymbol(operand) ? getsymboladdress(operand) : -1;
             continue;
         }
         if (opcode == "NOBASE") {
-            flusht(obj, currenttextrecord, currenttextaddress);
+            flusht(obj, currentgroups, currenttextaddress);
             currentbase = -1;
             continue;
         }
 
         // FLUSH if this line creates a gap in memory
         if (opcode == "RESW" || opcode == "RESB" || opcode == "LTORG" || opcode == "END") {
-            flusht(obj, currenttextrecord, currenttextaddress);
+            flusht(obj, currentgroups, currenttextaddress);
             continue;
         }
 
         // FLUSH if the address jumps
-        if (currenttextrecord.empty()) {
+        int currentbytes = 0;
+        for (size_t g = 0; g < currentgroups.size(); g++) {
+            currentbytes += (int)currentgroups[g].length() / 2;
+        }
+
+        if (currentgroups.empty()) {
             currenttextaddress = address;
         }
-        else if (address != currenttextaddress + (int)(currenttextrecord.length() / 2)) {
-            flusht(obj, currenttextrecord, currenttextaddress);
+        else if (address != currenttextaddress + currentbytes) {
+            flusht(obj, currentgroups, currenttextaddress);
             currenttextaddress = address;
         }
 
@@ -188,14 +206,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
             if (opcode == "LITERAL") {
                 if (operand.length() >= 5 && operand[0] == '=' && operand[1] == 'C') {
                     string chars = operand.substr(3, operand.length() - 4);
+                    string bytes = "";
                     for (size_t j = 0; j < chars.length(); j++) {
-                        int asciiVal = (unsigned char)chars[j];
-                        currenttextrecord += tohex(asciiVal, 2);
+                        bytes += tohex((unsigned char)chars[j], 2);
                     }
+                    addGroup(obj, currentgroups, currenttextaddress, bytes);
                 }
                 else if (operand.length() >= 5 && operand[0] == '=' && operand[1] == 'X') {
                     string hexChars = operand.substr(3, operand.length() - 4);
-                    currenttextrecord += hexChars;
+                    addGroup(obj, currentgroups, currenttextaddress, hexChars);
+                }
+                else {
+                    cout << "Error: Malformed literal in pass 2 [" << operand << "]" << endl;
+                    obj.error = true;
                 }
             }
 
@@ -216,24 +239,27 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                     continue;
                 }
                 // Mask to 24 bits before formatting
-                currenttextrecord += tohex(value & 0xFFFFFF, 6);
+                addGroup(obj, currentgroups, currenttextaddress, tohex(value & 0xFFFFFF, 6));
             }
 
             // BYTE (Character or Hex string)
             else if (opcode == "BYTE") {
 
-                // Check if it is a character string 
-                if (operand[0] == 'C') {
+                if (operand.length() < 4) {
+                    cout << "Error: Malformed BYTE in pass 2 [" << operand << "]" << endl;
+                    obj.error = true;
+                }
 
+                // Check if it is a character string 
+                else if (operand[0] == 'C') {
                     // Extract the characters inside the quotes 
                     string chars = operand.substr(2, operand.length() - 3);
-
+                    string bytes = "";
                     for (size_t j = 0; j < chars.length(); j++) {
-
                         // Cast the character to an int to get its ASCII value, then to hex
-                        int asciiVal = (int)chars[j];
-                        currenttextrecord += tohex(asciiVal, 2);
+                        bytes += tohex((int)chars[j], 2);
                     }
+                    addGroup(obj, currentgroups, currenttextaddress, bytes);
                 }
 
                 // Check if it is a hex string
@@ -241,7 +267,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                     // Extract the hex characters inside the quotes
                     string hexChars = operand.substr(2, operand.length() - 3);
-                    currenttextrecord += hexChars;
+                    addGroup(obj, currentgroups, currenttextaddress, hexChars);
                 }
             }
         }
@@ -263,7 +289,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 // format 1
                 if (format == 1) {
                     // just the opcode
-                    currenttextrecord += tohex(OPTAB[searchopcode].hexCode);
+                    addGroup(obj, currentgroups, currenttextaddress, tohex(OPTAB[searchopcode].hexCode));
                 }
 
                 // format 2
@@ -348,7 +374,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                     // Combine opcode, r1, and r2 into 2 bytes (4 hex characters)
                     int fullByte = (opcodehex << 8) | (r1 << 4) | r2;
-                    currenttextrecord += tohex(fullByte, 4);
+                    addGroup(obj, currentgroups, currenttextaddress, tohex(fullByte, 4));
                 }
 
                 // format 3 and 4
@@ -364,14 +390,13 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                             // +RSUB
                             int byte2 = (1 << 4);
                             int format4Instruction = (byte1 << 24) | (byte2 << 16) | 0;
-                            currenttextrecord += tohex(format4Instruction, 8);
-                            // No M record
+                            addGroup(obj, currentgroups, currenttextaddress, tohex(format4Instruction, 8));                            // No M record
                         }
                         else {
                             // Regular RSUB
                             int byte2 = 0;
                             int format3instruction = (byte1 << 16) | (byte2 << 8) | 0;
-                            currenttextrecord += tohex(format3instruction, 6);
+                            addGroup(obj, currentgroups, currenttextaddress, tohex(format3instruction, 6));
                         }
 
                         continue;
@@ -424,7 +449,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         }
 
                         int format4Instruction = (byte1 << 24) | (byte2 << 16) | displacement;
-                        currenttextrecord += tohex(format4Instruction, 8);
+                        addGroup(obj, currentgroups, currenttextaddress, tohex(format4Instruction, 8));
 
                         if (TA != -1 && isSymOrLit) {
                             obj.modification.push_back("M^" + tohex(address + 1, 6) + "^05");
@@ -440,7 +465,11 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         if (info.isImmediate) {
                             p = 0;
                             b = 0;
-                            if (TA > 0xFFF || TA < 0) {
+
+                            if (TA == -1) {
+                                disp = 0; // Prevent garbage encoding
+                            }
+                            else if (TA > 0xFFF || TA < 0) {
                                 cout << "Error: Immediate value [" << operand << "] too large or invalid for Format 3" << endl;
                                 obj.error = true;
                                 disp = 0;
@@ -476,18 +505,19 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int byte2 = (x << 7) | (b << 6) | (p << 5) | (e << 4);
 
                         int format3instruction = (byte1 << 16) | (byte2 << 8) | disp;
-                        currenttextrecord += tohex(format3instruction, 6);
+                        addGroup(obj, currentgroups, currenttextaddress, tohex(format3instruction, 6));
                     }
                 }
             }
             else {
                 cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
+                obj.error = true;
             }
         }
     }
 
     // Flush any remaining bytes at the very end
-    flusht(obj, currenttextrecord, currenttextaddress);
+    flusht(obj, currentgroups, currenttextaddress);
 
     // end record
     int entryAddress = startAddress;
