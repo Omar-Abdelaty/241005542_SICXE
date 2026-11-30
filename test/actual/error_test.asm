@@ -1,0 +1,38 @@
+. Error test suite for SIC/XE assembler (Pass 1 & Pass 2)
+ERRTEST	START	1000
+
+. --- Pass 1: Duplicate symbols, literals, directives, BASE, opcodes ---
+DUP1	LDA	#5
+DUP1	ADD	#10
+	RESW
+	RESW	ABC
+	RESB
+	RESB	XYZ
+	BYTE	BAD
+	BYTE	C'OK'
+	BYTE	X'123'
+	BYTE	Z'01'
+	BASE	MISSING_SYM
+	BOGUS	#1
+	LDA	=C'EOF'
+	LTORG
+
+. --- Pass 2: Format 2 registers & ranges, Format 3/4 ranges, WORD, END ---
+	CLEAR	NO_REG
+	SHIFTL	A
+	SHIFTL	BADREG,2
+	SHIFTL	A,BADCNT
+	SHIFTL	A,0
+	SHIFTL	A,17
+	SVC	BADSVC
+	SVC	-1
+	SVC	16
+	ADDR	A,NO_REG2
+	LDA	UNKNOWN_SYM
+	+LDA	UNKNOWN_SYM
+	LDA	#99999
+	WORD
+	WORD	NOT_A_NUM
+	WORD	99999999
+
+	END	NO_SUCH_END
