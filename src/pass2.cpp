@@ -465,7 +465,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                     disp = baseDisp & 0xFFF;
                                 }
                                 else {
-                                    cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
+                                    cout << "Error: Displacement too large for PC or Base relative!" << endl;
                                     obj.error = true;
                                 }
                             }
