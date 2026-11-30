@@ -135,10 +135,10 @@ int main() {
 	LITTAB.clear();
 
 	// open file (this is a test file)
-	ifstream inputFile("test/actual/01_GOOD.asm");
+	ifstream inputFile("test/actual/02_WEIRD.asm");
 
 	if (!inputFile.is_open()) {
-		cout << "Error: Could not open 01_GOOD.asm" << endl;
+		cout << "Error: Could not open 02_WEIRD.asm" << endl;
 		return 1;
 	}
 
