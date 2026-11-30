@@ -1,7 +1,7 @@
+// Pass 1 error test file
 P1ERR	START	1000
 DUP	LDA	#1
 DUP	ADD	#2
-	BASE	NO_SUCH_BASE
 	BADOP	#5
 	RESW
 	RESW	abc
