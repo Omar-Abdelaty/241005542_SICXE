@@ -203,6 +203,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
             else if (opcode == "WORD") {
                 if (operand.empty()) {
                     cout << "Error: WORD requires a value" << endl;
+                    obj.error = true;
                     continue;
                 }
                 int value = 0;
@@ -211,6 +212,7 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                 }
                 catch (...) {
                     cout << "Error: WORD operand must be a number" << endl;
+                    obj.error = true;
                     continue;
                 }
                 // Mask to 24 bits before formatting
@@ -279,23 +281,51 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         r1 = getRegCode(reg);
 
                         // Safety check
-                        if (countStr.empty()) {
-                            countStr = "0"; // prevent crash
+                        if (r1 == -1) {
+                            cout << "Error: Invalid register [" << reg << "]" << endl;
+                            obj.error = true;
+                            r1 = 0;
                         }
 
-                        int count = stoi(countStr);
-                        r2 = count - 1; // Encode count minus 1 in the second field
+                        if (countStr.empty()) {
+                            countStr = "0";
+                        }
+
+                        int count = 0;
+                        try {
+                            count = stoi(countStr);
+                        }
+                        catch (...) {
+                            cout << "Error: Invalid shift count [" << countStr << "]" << endl;
+                            obj.error = true;
+                            count = 0;
+                        }
+                        r2 = count - 1;
                     }
 
                     // SVC 
                     else if (searchopcode == "SVC") {
-                        r1 = stoi(operand);
+                        try {
+                            r1 = stoi(operand);
+                        }
+                        catch (...) {
+                            cout << "Error: Invalid SVC number [" << operand << "]" << endl;
+                            obj.error = true;
+                            r1 = 0;
+                        }
                         r2 = 0;
                     }
 
                     // CLEAR & TIXR
                     else if (searchopcode == "CLEAR" || searchopcode == "TIXR") {
                         r1 = getRegCode(operand);
+
+                        if (r1 == -1) {
+                            cout << "Error: Invalid register [" << operand << "]" << endl;
+                            obj.error = true;
+                            r1 = 0;
+                        }
+
                         r2 = 0;
                     }
 
@@ -307,6 +337,13 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                         r1 = getRegCode(reg1);
                         r2 = getRegCode(reg2);
+
+                        if (r1 == -1 || r2 == -1) {
+                            cout << "Error: Invalid register in [" << operand << "]" << endl;
+                            obj.error = true;
+                            if (r1 == -1) r1 = 0;
+                            if (r2 == -1) r2 = 0;
+                        }
                     }
 
                     // Combine opcode, r1, and r2 into 2 bytes (4 hex characters)
@@ -363,6 +400,12 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
 
                     // get target address
                     int TA = getoperandaddress(info.cleanSymbol);
+
+                    if (TA == -1) {
+                        cout << "Error: Undefined symbol or literal [" << info.cleanSymbol << "]" << endl;
+                        obj.error = true;
+                    }
+
                     bool isSymOrLit = hassymbol(info.cleanSymbol) || hasliteral(info.cleanSymbol);
 
                     if (format == 4) {
@@ -394,13 +437,16 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                         int p = 0;
                         int disp = 0;
 
-                        if (info.isImmediate && !isSymOrLit) {
+                        if (info.isImmediate) {
                             p = 0;
                             b = 0;
-                            disp = TA & 0xFFF;
-                            if (TA > 0xFFF) {
-                                cout << "Error: Immediate value too large for Format 3" << endl;
+                            if (TA > 0xFFF || TA < 0) {
+                                cout << "Error: Immediate value [" << operand << "] too large or invalid for Format 3" << endl;
+                                obj.error = true;
                                 disp = 0;
+                            }
+                            else {
+                                disp = TA & 0xFFF;
                             }
                         }
                         else {
@@ -419,8 +465,8 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
                                     disp = baseDisp & 0xFFF;
                                 }
                                 else {
-                                    cout << "Error: Displacement too large for PC or Base relative!" << endl;
-                                    disp = 0;
+                                    cout << "Error: Unknown opcode [" << searchopcode << "] at 0x" << hex << address << dec << endl;
+                                    obj.error = true;
                                 }
                             }
                         }

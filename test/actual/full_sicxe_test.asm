@@ -40,7 +40,7 @@ FULLXE  START   1000
 . ==========================================
         LDA     VALUE
         LDA     #5
-        LDA     #VALUE
+        +LDA     #VALUE
         LDA     @VALUE
         LDA     VALUE,X
         STA     VALUE
