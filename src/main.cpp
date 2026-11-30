@@ -173,7 +173,7 @@ int main() {
 		string label, opcode, operand;
 		parseline(currentline, label, opcode, operand);
 
-		//START
+		// START
 		if (opcode == "START") {
 			if (operand.empty()) {
 				locctr = 0;
@@ -183,7 +183,7 @@ int main() {
 					locctr = stoi(operand, nullptr, 16);
 				}
 				catch (...) {
-					cout << "Error: START operand must be a valid hex number [" << operand << "]" << endl;
+					cout << "Error [Line " << linenumber << "]: START operand [" << operand << "] is not a valid hex address" << endl;
 					error = true;
 					return 1;
 				}
@@ -192,8 +192,13 @@ int main() {
 			startaddress = locctr;
 			programname = label;
 
+			// Duplicate symbol
 			if (!label.empty()) {
-				insertsymbol(label, locctr);
+				bool inserted = insertsymbol(label, locctr);
+				if (!inserted) {
+					cout << "Error [Line " << linenumber << "]: Duplicate symbol [" << label << "] (already defined)" << endl;
+					error = true;
+				}
 			}
 
 			cout << "LOCCTR initialized to: 0x" << hex << locctr << dec << endl;
@@ -205,6 +210,7 @@ int main() {
 		currentparsedline.opcode = opcode;
 		currentparsedline.operand = operand;
 		currentparsedline.address = locctr;
+		currentparsedline.linenumber = linenumber;
 
 		programlines.push_back(currentparsedline);
 
@@ -263,7 +269,7 @@ int main() {
 		// RESW
 		else if (opcode == "RESW") {
 			if (operand.empty()) {
-				cout << "Error: RESW requires a count" << endl;
+				cout << "Error [Line " << linenumber << "]: RESW missing required count" << endl;
 				error = true;
 				break;
 			}
@@ -272,7 +278,7 @@ int main() {
 				count = stoi(operand);
 			}
 			catch (...) {
-				cout << "Error: RESW operand must be a number" << endl;
+				cout << "Error [Line " << linenumber << "]: RESW count [" << operand << "] is not a valid integer" << endl;
 				error = true;
 				break;
 			}
@@ -283,7 +289,7 @@ int main() {
 		// RESB
 		else if (opcode == "RESB") {
 			if (operand.empty()) {
-				cout << "Error: RESB requires a count" << endl;
+				cout << "Error [Line " << linenumber << "]: RESB missing required count" << endl;
 				error = true;
 				break;
 			}
@@ -292,7 +298,7 @@ int main() {
 				count = stoi(operand);
 			}
 			catch (...) {
-				cout << "Error: RESB operand must be a number" << endl;
+				cout << "Error [Line " << linenumber << "]: RESB count [" << operand << "] is not a valid integer" << endl;
 				error = true;
 				break;
 			}
@@ -303,7 +309,7 @@ int main() {
 		// BYTE
 		else if (opcode == "BYTE") {
 			if (operand.length() < 4 || operand[1] != '\'' || operand[operand.length() - 1] != '\'') {
-				cout << "Error: Malformed BYTE operand [" << operand << "]" << endl;
+				cout << "Error [Line " << linenumber << "]: Malformed BYTE operand [" << operand << "] (expected C'...' or X'...')" << endl;
 				error = true;
 				break;
 			}
@@ -314,15 +320,13 @@ int main() {
 			else if (operand[0] == 'X') {
 				int hexDigits = (int)operand.length() - 3;
 				if (hexDigits % 2 != 0) {
-					cout << "Error: BYTE X literal must have an even number of hex digits [" << operand << "]" << endl;
-					error = true;
+					cout << "Error [Line " << linenumber << "]: BYTE X operand [" << operand << "] has odd number of hex digits" << endl;					error = true;
 					break;
 				}
 				instsize = hexDigits / 2;
 			}
 			else {
-				cout << "Error: BYTE must start with C or X [" << operand << "]" << endl;
-				error = true;
+				cout << "Error [Line " << linenumber << "]: BYTE operand [" << operand << "] has invalid prefix (expected C or X)" << endl;				error = true;
 				break;
 			}
 
@@ -356,7 +360,7 @@ int main() {
 				baseaddress = getsymboladdress(operand);
 			}
 			else {
-				cout << "Error: BASE symbol [" << operand << "] not found in SYMTAB" << endl;
+				cout << "Error [Line " << linenumber << "]: BASE symbol [" << operand << "] not found in SYMTAB" << endl;
 				error = true;
 			}
 		}
@@ -367,12 +371,12 @@ int main() {
 		}
 
 		else {
-			cout << "Error: [" << opcode << "]" << " is an invalid OPCODE or Directive" << endl;
+			cout << "Error [Line " << linenumber << "]: [" << opcode << "] is an invalid OPCODE or Directive" << endl;
 			error = true;
 		}
 
 		if (locctr > 0xFFFFF) {
-			cout << "Error: Location counter overflow (exceeded 0xFFFFF)" << endl;
+			cout << "Error [Line " << linenumber << "]: Location counter overflow (exceeded 0xFFFFF)" << endl;
 			error = true;
 			break;
 		}
