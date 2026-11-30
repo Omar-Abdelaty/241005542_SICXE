@@ -23,15 +23,15 @@ string tohex(int value, int width = 2) {
 // helper function that maps register names to their SIC/XE numbers
 int getRegCode(string reg) {
 
-    if (reg == "A") return 0;
-    if (reg == "X") return 1;
-    if (reg == "L") return 2;
-    if (reg == "B") return 3;
-    if (reg == "S") return 4;
-    if (reg == "T") return 5;
-    if (reg == "F") return 6;
-    if (reg == "PC") return 8;
-    if (reg == "SW") return 9;
+    if (reg == "A" || reg == "a") return 0;
+    if (reg == "X" || reg == "x") return 1;
+    if (reg == "L" || reg == "l") return 2;
+    if (reg == "B" || reg == "b") return 3;
+    if (reg == "S" || reg == "s") return 4;
+    if (reg == "T" || reg == "t") return 5;
+    if (reg == "F" || reg == "f") return 6;
+    if (reg == "PC" || reg == "pc" || reg == "Pc" || reg == "pC") return 8;
+    if (reg == "SW" || reg == "sw" || reg == "Sw" || reg == "sW") return 9;
 
     return -1;
 }
@@ -143,7 +143,7 @@ operandinfo parseoperand(string operand) {
     return info;
 }
 
-ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName, int baseaddress, string endentry) {
+ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int programLength, string programName, int baseaddress, string endentry, int firstexe) {
     ObjectFile obj;
 
     // Header record
@@ -520,9 +520,10 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     flusht(obj, currentgroups, currenttextaddress);
 
     // end record
-    int entryAddress = startAddress;
-    if (!endentry.empty() && hassymbol(endentry)) {
-        entryAddress = getsymboladdress(endentry);
+    int entryAddress = firstexe;
+    if (!endentry.empty()) {
+        int parsedEntry = getoperandaddress(endentry);
+        if (parsedEntry != -1) entryAddress = parsedEntry;
     }
     obj.end = "E^" + tohex(entryAddress, 6);
 

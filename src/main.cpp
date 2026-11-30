@@ -3,6 +3,7 @@
 #include<fstream>
 #include<vector>
 #include<algorithm>
+#include<cctype>
 #include"optab.h"
 #include"symtab.h"
 #include"littab.h"
@@ -156,6 +157,8 @@ int main() {
 	bool error = false;
 	int linenumber = 0;
 
+	int firstexe = -1;
+
 	// read file
 	while (getline(inputFile, currentline)) {
 		linenumber++;
@@ -172,6 +175,10 @@ int main() {
 
 		string label, opcode, operand;
 		parseline(currentline, label, opcode, operand);
+
+		for (size_t k = 0; k < opcode.length(); k++) {
+			opcode[k] = toupper(opcode[k]);
+		}
 
 		// START
 		if (opcode == "START") {
@@ -253,6 +260,9 @@ int main() {
 
 		//LOCCTR counter
 		if (instsize > 0) {
+			if (firstexe == -1) {
+				firstexe = locctr;
+			}
 			cout << "ADDR: 0x" << hex << locctr << dec << " | Opcode: [" << opcode << "]" << " | Length: " << instsize << " Byte(s)" << endl;
 			locctr = locctr + instsize;
 		}
@@ -388,7 +398,7 @@ int main() {
 	//cout << "DEBUG: Starting Pass 2..." << endl;
 
 	// start pass 2
-	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress, endentry);
+	ObjectFile finalobj = runpass2(programlines, startaddress, programlength, programname, baseaddress, endentry, firstexe);
 
 	//cout << "DEBUG: Pass 2 returned!" << endl;
 
