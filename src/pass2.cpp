@@ -134,7 +134,14 @@ ObjectFile runpass2(vector<ParsedLine>& programLines, int startAddress, int prog
     ObjectFile obj;
 
     // Header record
-    obj.header = "H^" + programName + "^" + tohex(startAddress, 6) + "^" + tohex(programLength, 6);
+    string paddedname = programName;
+    if (paddedname.length() > 6) {
+        paddedname = paddedname.substr(0, 6);
+    }
+    while (paddedname.length() < 6) {
+        paddedname += " ";
+    }
+    obj.header = "H^" + paddedname + "^" + tohex(startAddress, 6) + "^" + tohex(programLength, 6);
 
     // T record bytes are accumulated in this string
     string currenttextrecord = "";
